@@ -1,0 +1,17 @@
+{
+  "name": "Porter & Delivery Earning Tracker",
+  "short_name": "Porter Tracker",
+  "description": "Financial tracking for Porter, Rapido, and Shadowfax delivery operations.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1E3A5F",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
