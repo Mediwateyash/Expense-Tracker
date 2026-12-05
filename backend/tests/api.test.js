@@ -13,6 +13,7 @@ import { Transaction } from '../src/models/Transaction.js';
 import { getOrCreateSettings } from '../src/models/Settings.js';
 import { formatDateDDMMYY, resolveDateRange } from '../src/utils/dateRange.js';
 import { inspectExcelDate } from '../src/services/excelService.js';
+import { normalizeMongoUri } from '../src/config/db.js';
 
 let mongod;
 let app;
@@ -467,5 +468,15 @@ describe('Porter & Delivery Earning Tracker - Full Integration Suite', () => {
     const serialCheck = inspectExcelDate(46362.5);
     assert.equal(serialCheck.status, 'valid');
     assert.ok(serialCheck.formatted.length > 0);
+
+    // Verify MONGODB_URI normalization handles quotes/spaces/key prefix
+    assert.equal(
+      normalizeMongoUri('  "mongodb+srv://user:pass@cluster.mongodb.net/db"  '),
+      'mongodb+srv://user:pass@cluster.mongodb.net/db'
+    );
+    assert.equal(
+      normalizeMongoUri('MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/db'),
+      'mongodb+srv://user:pass@cluster.mongodb.net/db'
+    );
   });
 });
