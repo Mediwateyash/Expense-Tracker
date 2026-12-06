@@ -1,9 +1,13 @@
 import { Transaction } from '../models/Transaction.js';
+import { WorkLog } from '../models/WorkLog.js';
 import { getOrCreateSettings } from '../models/Settings.js';
 import { fromPaise, roundRupees } from '../utils/money.js';
 
 export async function computeSummary(filter) {
-  const [agg, payoutAgg] = await Promise.all([
+  const workFilter = { deletedAt: null };
+  if (filter.date) workFilter.date = filter.date;
+
+  const [agg, payoutAgg, workAgg] = await Promise.all([
     Transaction.aggregate([
       { $match: filter },
       {
@@ -30,6 +34,16 @@ export async function computeSummary(filter) {
             },
           },
           totalPaise: { $sum: '$amountPaise' },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    WorkLog.aggregate([
+      { $match: workFilter },
+      {
+        $group: {
+          _id: null,
+          totalMinutes: { $sum: '$minutes' },
           count: { $sum: 1 },
         },
       },
@@ -66,13 +80,28 @@ export async function computeSummary(filter) {
     }
   }
 
+  const netPaise = incomePaise - expensePaise;
+  const totalIncome = fromPaise(incomePaise);
+  const totalExpenses = fromPaise(expensePaise);
+  const netProfit = fromPaise(netPaise);
+  const totalMinutes = workAgg[0]?.totalMinutes || 0;
+  const totalHours = Math.round((totalMinutes / 60) * 100) / 100;
+
   return {
-    totalIncome: fromPaise(incomePaise),
-    totalExpenses: fromPaise(expensePaise),
-    netProfit: fromPaise(incomePaise - expensePaise),
+    totalIncome,
+    totalExpenses,
+    netProfit,
     incomeCount,
     expenseCount,
     transactionCount: incomeCount + expenseCount,
+    workSummary: {
+      totalHours,
+      totalMinutes,
+      workLogCount: workAgg[0]?.count || 0,
+      rsPerMin: totalMinutes > 0 ? fromPaise(Math.round(incomePaise / totalMinutes)) : 0,
+      netRsPerMin: totalMinutes > 0 ? fromPaise(Math.round(netPaise / totalMinutes)) : 0,
+      rsPerHour: totalMinutes > 0 ? fromPaise(Math.round((incomePaise * 60) / totalMinutes)) : 0,
+    },
     shadowfaxWallet: {
       pending: fromPaise(sfxPendingPaise),
       received: fromPaise(sfxReceivedPaise),

@@ -572,4 +572,53 @@ describe('Porter & Delivery Earning Tracker - Full Integration Suite', () => {
     assert.equal(actVaibhav.status, 200);
     assert.ok(actVaibhav.body.data.activities.every((a) => a.actorName === 'Vaibhav'));
   });
+
+  it('11. Logs work hours, calculates totalHours & rsPerMin on dashboard, and supports edit/delete', async () => {
+    const addWork = await request(app)
+      .post('/api/work-logs')
+      .set('Authorization', `Bearer ${vaibhavToken}`)
+      .send({
+        date: '2026-12-06',
+        hours: 5,
+        appName: 'Shadowfax',
+        notes: 'Day shift',
+      });
+    assert.equal(addWork.status, 201);
+    assert.equal(addWork.body.data.minutes, 300);
+    const workId = addWork.body.data._id;
+
+    // Dashboard summary should now include totalHours=5, totalMinutes=300, and rsPerMin = 2674.50 / 300 = 8.92
+    const sumRes = await request(app)
+      .get('/api/dashboard/summary')
+      .set('Authorization', `Bearer ${yashToken}`);
+    assert.equal(sumRes.body.data.workSummary.totalHours, 5);
+    assert.equal(sumRes.body.data.workSummary.totalMinutes, 300);
+    assert.equal(sumRes.body.data.workSummary.rsPerMin, 8.92);
+
+    // Edit to 10 hours (600 mins) -> rsPerMin = 2674.50 / 600 = 4.46
+    const editWork = await request(app)
+      .put(`/api/work-logs/${workId}`)
+      .set('Authorization', `Bearer ${yashToken}`)
+      .send({ hours: 10 });
+    assert.equal(editWork.status, 200);
+    assert.equal(editWork.body.data.minutes, 600);
+
+    const sumAfterEdit = await request(app)
+      .get('/api/dashboard/summary')
+      .set('Authorization', `Bearer ${yashToken}`);
+    assert.equal(sumAfterEdit.body.data.workSummary.totalHours, 10);
+    assert.equal(sumAfterEdit.body.data.workSummary.rsPerMin, 4.46);
+
+    // Delete work log
+    const delWork = await request(app)
+      .delete(`/api/work-logs/${workId}`)
+      .set('Authorization', `Bearer ${vaibhavToken}`);
+    assert.equal(delWork.status, 200);
+
+    const sumAfterDel = await request(app)
+      .get('/api/dashboard/summary')
+      .set('Authorization', `Bearer ${yashToken}`);
+    assert.equal(sumAfterDel.body.data.workSummary.totalHours, 0);
+    assert.equal(sumAfterDel.body.data.workSummary.rsPerMin, 0);
+  });
 });

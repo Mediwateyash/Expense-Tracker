@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, User, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../api/client';
+import WakeupLoader from '../components/WakeupLoader';
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -43,6 +44,13 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4 py-8">
+      {submitting && (
+        <WakeupLoader
+          title="Hold up, signing you in..."
+          subtitle="Waking up Render backend & checking credentials"
+          delayMs={350}
+        />
+      )}
       <div className="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-sm p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-6">
           <div className="h-10 w-10 rounded-lg bg-navy-800 text-white flex items-center justify-center font-bold text-sm">

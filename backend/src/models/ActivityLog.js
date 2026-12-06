@@ -31,13 +31,16 @@ const activityLogSchema = new mongoose.Schema(
         'IMPORT_EXCEL',
         'UPDATE_SETTINGS',
         'UPDATE_ACCOUNT',
+        'CREATE_WORKLOG',
+        'UPDATE_WORKLOG',
+        'DELETE_WORKLOG',
       ],
       required: true,
       index: true,
     },
     entityType: {
       type: String,
-      enum: ['Transaction', 'Settings', 'Account', 'Excel'],
+      enum: ['Transaction', 'Settings', 'Account', 'Excel', 'WorkLog'],
       required: true,
     },
     entityId: {

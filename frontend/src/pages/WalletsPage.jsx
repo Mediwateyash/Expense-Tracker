@@ -51,16 +51,39 @@ export default function WalletsPage() {
     const map = new Map();
     for (const w of wallets) {
       const p = w.partner || 'Other';
-      if (!map.has(p)) map.set(p, { partner: p, incomePaise: 0, expensePaise: 0 });
+      if (!map.has(p)) {
+        map.set(p, {
+          partner: p,
+          incomePaise: 0,
+          expensePaise: 0,
+          cashNetPaise: 0,
+          upiNetPaise: 0,
+          hasCash: false,
+          hasUpi: false,
+        });
+      }
       const entry = map.get(p);
       entry.incomePaise += Math.round(w.income * 100);
       entry.expensePaise += Math.round(w.expenses * 100);
+      const netPaise = Math.round(w.netBalance * 100);
+      const lowerMode = String(w.paymentMode || '').toLowerCase();
+      if (w.channel === 'Cash' || lowerMode.includes('cash')) {
+        entry.cashNetPaise += netPaise;
+        entry.hasCash = true;
+      } else if (w.channel === 'UPI' || lowerMode.includes('upi')) {
+        entry.upiNetPaise += netPaise;
+        entry.hasUpi = true;
+      }
     }
     return Array.from(map.values()).map((p) => ({
       partner: p.partner,
       income: p.incomePaise / 100,
       expenses: p.expensePaise / 100,
       netBalance: (p.incomePaise - p.expensePaise) / 100,
+      cashInHand: p.cashNetPaise / 100,
+      upiBalance: p.upiNetPaise / 100,
+      hasCash: p.hasCash,
+      hasUpi: p.hasUpi,
     }));
   }, [wallets]);
 
@@ -141,13 +164,43 @@ export default function WalletsPage() {
             >
               {formatINR(p.netBalance)}
             </div>
-            <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-              <span>
-                In: <strong className="text-emerald-700 tabular-nums">{formatINR(p.income)}</strong>
-              </span>
-              <span>
-                Out: <strong className="text-red-700 tabular-nums">{formatINR(p.expenses)}</strong>
-              </span>
+            <div className="mt-2 pt-2 border-t border-slate-100 space-y-1 text-xs text-slate-600">
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  In: <strong className="text-emerald-700 tabular-nums">{formatINR(p.income)}</strong>
+                </span>
+                <span>
+                  Out: <strong className="text-red-700 tabular-nums">{formatINR(p.expenses)}</strong>
+                </span>
+              </div>
+              {(p.hasCash || p.hasUpi) && (
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100/80">
+                  {p.hasCash && (
+                    <span>
+                      Cash in Hand:{' '}
+                      <strong
+                        className={`tabular-nums ${
+                          p.cashInHand < 0 ? 'text-red-700' : 'text-slate-900'
+                        }`}
+                      >
+                        {formatINR(p.cashInHand)}
+                      </strong>
+                    </span>
+                  )}
+                  {p.hasUpi && (
+                    <span>
+                      UPI:{' '}
+                      <strong
+                        className={`tabular-nums ${
+                          p.upiBalance < 0 ? 'text-red-700' : 'text-navy-800'
+                        }`}
+                      >
+                        {formatINR(p.upiBalance)}
+                      </strong>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}

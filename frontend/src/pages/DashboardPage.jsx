@@ -3,6 +3,8 @@ import {
   TrendingUp,
   TrendingDown,
   IndianRupee,
+  Clock,
+  Gauge,
   Plus,
   Download,
   RefreshCw,
@@ -23,6 +25,7 @@ import { useToast } from '../context/ToastContext';
 import { formatINR, downloadBlob, getPaymentModeColorClass } from '../utils/format';
 import DateRangeBar from '../components/DateRangeBar';
 import TransactionModal from '../components/TransactionModal';
+import WakeupLoader from '../components/WakeupLoader';
 
 export default function DashboardPage() {
   const { dataVersion } = useAuth();
@@ -40,11 +43,20 @@ export default function DashboardPage() {
     incomeCount: 0,
     expenseCount: 0,
     transactionCount: 0,
+    workSummary: {
+      totalHours: 0,
+      totalMinutes: 0,
+      workLogCount: 0,
+      rsPerMin: 0,
+      netRsPerMin: 0,
+      rsPerHour: 0,
+    },
   });
   const [appPerformance, setAppPerformance] = useState([]);
   const [walletBalances, setWalletBalances] = useState([]);
   const [charts, setCharts] = useState({ earningsByApp: [], walletBalances: [] });
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState('');
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -70,6 +82,7 @@ export default function DashboardPage() {
       setAppPerformance(appRes.data.data);
       setWalletBalances(walletRes.data.data);
       setCharts(chartRes.data.data);
+      setHasLoadedOnce(true);
     } catch (err) {
       setError(getErrorMessage(err, 'Unable to load dashboard data.'));
     } finally {
@@ -101,6 +114,13 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
+      {loading && !hasLoadedOnce && (
+        <WakeupLoader
+          title="Hold up, Dashboard is loading..."
+          subtitle="Fetching live earnings, trips & partner balances"
+          delayMs={350}
+        />
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -211,6 +231,48 @@ export default function DashboardPage() {
           <div className="mt-1 text-xs text-slate-500">
             Total Income minus Total Expenses
           </div>
+        </div>
+      </section>
+
+      {/* Work Hours & Earning Rate (₹ / min) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Hours Worked
+            </span>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
+              {loading ? '—' : `${summary.workSummary?.totalHours ?? 0} hrs`}
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              {summary.workSummary?.totalMinutes ?? 0} mins across{' '}
+              {summary.workSummary?.workLogCount ?? 0} log
+              {(summary.workSummary?.workLogCount ?? 0) === 1 ? '' : 's'}
+            </div>
+          </div>
+          <span className="h-10 w-10 rounded-lg bg-slate-100 text-navy-800 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
+          </span>
+        </div>
+
+        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Earning Rate (Rs / Min)
+            </span>
+            <div className="mt-1.5 text-2xl font-bold text-navy-800 tabular-nums">
+              {loading
+                ? '—'
+                : `${formatINR(summary.workSummary?.rsPerMin ?? 0)} / min`}
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              Net: {formatINR(summary.workSummary?.netRsPerMin ?? 0)} / min •{' '}
+              {formatINR(summary.workSummary?.rsPerHour ?? 0)} / hr
+            </div>
+          </div>
+          <span className="h-10 w-10 rounded-lg bg-navy-50 text-navy-800 flex items-center justify-center shrink-0">
+            <Gauge className="w-5 h-5" />
+          </span>
         </div>
       </section>
 

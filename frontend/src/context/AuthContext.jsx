@@ -30,6 +30,8 @@ export function AuthProvider({ children }) {
   const checkSession = useCallback(async () => {
     const token = localStorage.getItem('porter_tracker_token');
     if (!token) {
+      // Silently pre-warm the Render backend while the user types login credentials
+      api.get('/health').catch(() => {});
       setLoading(false);
       return;
     }

@@ -80,6 +80,10 @@ export function getCurrentISTDatetimeLocal() {
   return toISTDatetimeLocal(new Date());
 }
 
+export function getCurrentISTDate() {
+  return getCurrentISTDatetimeLocal().slice(0, 10);
+}
+
 export function downloadBlob(blob, filename) {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');

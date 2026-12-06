@@ -9,6 +9,7 @@ import AppPerformancePage from './pages/AppPerformancePage';
 import WalletsPage from './pages/WalletsPage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
+import WakeupLoader from './components/WakeupLoader';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -16,8 +17,12 @@ function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">
-        Loading Porter & Delivery Earning Tracker...
+      <div className="min-h-screen bg-slate-50">
+        <WakeupLoader
+          title="Hold up, Dashboard is loading..."
+          subtitle="Waking up server & verifying your session"
+          delayMs={250}
+        />
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import { Transaction } from '../models/Transaction.js';
+import { WorkLog } from '../models/WorkLog.js';
 import { getOrCreateSettings } from '../models/Settings.js';
 import { buildTransactionFilter } from '../utils/transactionQuery.js';
 import {
@@ -38,6 +39,7 @@ export async function buildFinancialContextSnapshot() {
     categoryExpensesAgg,
     moneyStatusAgg,
     recentTxs,
+    recentWorkLogs,
   ] = await Promise.all([
     computeSummary(allFilter),
     computeSummary(todayFilter),
@@ -80,6 +82,10 @@ export async function buildFinancialContextSnapshot() {
       .limit(120)
       .populate('createdBy', 'name username')
       .populate('updatedBy', 'name username'),
+    WorkLog.find({ deletedAt: null })
+      .sort({ date: -1, createdAt: -1 })
+      .limit(60)
+      .populate('createdBy', 'name username'),
   ]);
 
   const moneyStatusBreakdown = {};
@@ -135,6 +141,14 @@ export async function buildFinancialContextSnapshot() {
       amount: tx.amount,
       notes: tx.notes || '',
       addedBy: tx.createdBy?.name || '',
+    })),
+    recentWorkLogs: recentWorkLogs.map((w) => ({
+      date: formatDateDDMMYY(w.date),
+      hours: w.hours,
+      minutes: w.minutes,
+      appName: w.appName || 'Overall',
+      notes: w.notes || '',
+      addedBy: w.createdBy?.name || '',
     })),
   };
 }

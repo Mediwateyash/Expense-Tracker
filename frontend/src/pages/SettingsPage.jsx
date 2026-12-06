@@ -12,6 +12,9 @@ const ACTION_BADGES = {
   IMPORT_EXCEL: { label: 'Imported', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
   UPDATE_SETTINGS: { label: 'Settings', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
   UPDATE_ACCOUNT: { label: 'Account', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+  CREATE_WORKLOG: { label: 'Work Hrs +', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  UPDATE_WORKLOG: { label: 'Work Hrs Edit', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  DELETE_WORKLOG: { label: 'Work Hrs -', cls: 'bg-red-50 text-red-700 border-red-200' },
 };
 
 export default function SettingsPage() {

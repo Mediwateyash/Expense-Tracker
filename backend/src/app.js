@@ -12,6 +12,7 @@ import reportRoutes from './routes/reportRoutes.js';
 import excelRoutes from './routes/excelRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
+import workLogRoutes from './routes/workLogRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -70,6 +71,7 @@ export function createApp() {
   app.use('/api/excel', excelRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/chat', chatRoutes);
+  app.use('/api/work-logs', workLogRoutes);
 
   // Optional single-server deployment: serve built frontend when SERVE_FRONTEND=true
   if (process.env.SERVE_FRONTEND === 'true') {
