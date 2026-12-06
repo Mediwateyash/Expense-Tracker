@@ -73,13 +73,16 @@ export default function LoginPage() {
               <input
                 type="text"
                 autoComplete="username"
-                placeholder="yash or vaibhav"
+                placeholder="Enter username (e.g. yash) or email"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 required
                 className="w-full min-h-[44px] rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm text-slate-900 focus:border-navy-600 focus:outline-none"
               />
             </div>
+            <p className="mt-1 text-[11px] text-slate-500">
+              You can sign in using either your username or your email address.
+            </p>
           </div>
 
           <div>

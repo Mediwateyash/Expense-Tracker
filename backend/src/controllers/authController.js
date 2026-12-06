@@ -1,6 +1,7 @@
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { signToken } from '../middleware/auth.js';
+import { logActivity } from '../services/activityService.js';
 
 function cookieOptions() {
   const isProd = process.env.NODE_ENV === 'production';
@@ -73,16 +74,41 @@ export async function logout(_req, res) {
 
 export async function updateAccount(req, res, next) {
   try {
-    const { name, email, currentPassword, newPassword } = req.body;
+    const { name, username, email, currentPassword, newPassword } = req.body;
     const user = await User.findById(req.user._id).select('+password');
     if (!user) {
       return next(new ApiError(404, 'User not found.'));
     }
 
+    const changes = [];
+
     if (name !== undefined) {
       const trimmed = String(name).trim();
       if (!trimmed) return next(new ApiError(400, 'Name cannot be empty.'));
+      if (trimmed !== user.name) {
+        changes.push({ field: 'Display Name', from: user.name, to: trimmed });
+      }
       user.name = trimmed;
+    }
+
+    if (username !== undefined) {
+      const normalizedUsername = String(username).trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,30}$/.test(normalizedUsername)) {
+        return next(
+          new ApiError(
+            400,
+            'Username must be 3-30 characters and contain only letters, numbers, dots, underscores, or hyphens.'
+          )
+        );
+      }
+      if (normalizedUsername !== user.username) {
+        const existingUser = await User.findOne({ username: normalizedUsername, _id: { $ne: user._id } });
+        if (existingUser) {
+          return next(new ApiError(409, 'That username is already in use.'));
+        }
+        changes.push({ field: 'Username', from: user.username, to: normalizedUsername });
+        user.username = normalizedUsername;
+      }
     }
 
     if (email !== undefined) {
@@ -90,7 +116,14 @@ export async function updateAccount(req, res, next) {
       if (!/^\S+@\S+\.\S+$/.test(normalized)) {
         return next(new ApiError(400, 'Please provide a valid email address.'));
       }
-      user.email = normalized;
+      if (normalized !== user.email) {
+        const existingEmail = await User.findOne({ email: normalized, _id: { $ne: user._id } });
+        if (existingEmail) {
+          return next(new ApiError(409, 'That email address is already in use.'));
+        }
+        changes.push({ field: 'Email', from: user.email, to: normalized });
+        user.email = normalized;
+      }
     }
 
     if (newPassword !== undefined && newPassword !== '') {
@@ -105,9 +138,21 @@ export async function updateAccount(req, res, next) {
         return next(new ApiError(400, 'New password must be at least 6 characters.'));
       }
       user.password = String(newPassword);
+      changes.push({ field: 'Password', from: '••••••', to: 'Updated' });
     }
 
     await user.save();
+
+    if (changes.length > 0) {
+      await logActivity({
+        user: req.user,
+        action: 'UPDATE_ACCOUNT',
+        entityType: 'Account',
+        entityId: user._id,
+        summary: `Updated account (${changes.map((c) => c.field).join(', ')})`,
+        changes,
+      });
+    }
     res.status(200).json({
       success: true,
       message: 'Account settings updated successfully',

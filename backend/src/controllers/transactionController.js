@@ -4,6 +4,11 @@ import { ApiError } from '../utils/ApiError.js';
 import { parseTransactionDate, formatDateDDMMYY, formatDateTimeDDMMYY } from '../utils/dateRange.js';
 import { toPaise, fromPaise } from '../utils/money.js';
 import { buildTransactionFilter, buildSortOption } from '../utils/transactionQuery.js';
+import {
+  logActivity,
+  formatTransactionSummary,
+  diffTransactionFields,
+} from '../services/activityService.js';
 
 function serializeTransaction(doc) {
   const obj = typeof doc.toJSON === 'function' ? doc.toJSON() : { ...doc };
@@ -149,6 +154,14 @@ export async function createTransaction(req, res, next) {
     await created.populate('createdBy', 'name username');
     await created.populate('updatedBy', 'name username');
 
+    await logActivity({
+      user: req.user,
+      action: 'CREATE_TRANSACTION',
+      entityType: 'Transaction',
+      entityId: created._id,
+      summary: `Added ${formatTransactionSummary(created)}`,
+    });
+
     res.status(201).json({
       success: true,
       message: 'Transaction added successfully',
@@ -195,12 +208,33 @@ export async function updateTransaction(req, res, next) {
       return next(new ApiError(404, 'Transaction not found.'));
     }
 
+    const beforeSnapshot = {
+      date: tx.date,
+      type: tx.type,
+      appName: tx.appName,
+      category: tx.category,
+      paymentMode: tx.paymentMode,
+      moneyStatus: tx.moneyStatus,
+      amount: tx.amount,
+      notes: tx.notes,
+    };
+
     const payload = validateTransactionPayload(req.body, true);
     Object.assign(tx, payload, { updatedBy: req.user._id });
     await tx.save();
 
     await tx.populate('createdBy', 'name username');
     await tx.populate('updatedBy', 'name username');
+
+    const changes = diffTransactionFields(beforeSnapshot, tx);
+    await logActivity({
+      user: req.user,
+      action: 'UPDATE_TRANSACTION',
+      entityType: 'Transaction',
+      entityId: tx._id,
+      summary: `Edited ${formatTransactionSummary(tx)}`,
+      changes,
+    });
 
     res.status(200).json({
       success: true,
@@ -228,6 +262,14 @@ export async function deleteTransaction(req, res, next) {
     tx.deletedBy = req.user._id;
     tx.updatedBy = req.user._id;
     await tx.save();
+
+    await logActivity({
+      user: req.user,
+      action: 'DELETE_TRANSACTION',
+      entityType: 'Transaction',
+      entityId: tx._id,
+      summary: `Deleted ${formatTransactionSummary(tx)}`,
+    });
 
     res.status(200).json({
       success: true,

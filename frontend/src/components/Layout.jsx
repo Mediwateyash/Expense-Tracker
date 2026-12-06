@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import TransactionModal from './TransactionModal';
+import ChatBotWidget from './ChatBotWidget';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -182,6 +183,7 @@ export default function Layout() {
       </nav>
 
       <TransactionModal open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
+      <ChatBotWidget />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from '../services/excelService.js';
 import { formatDateDDMMYY } from '../utils/dateRange.js';
 import { fromPaise } from '../utils/money.js';
+import { logActivity } from '../services/activityService.js';
 
 export async function previewImport(req, res, next) {
   try {
@@ -68,6 +69,14 @@ export async function importExcel(req, res, next) {
       const result = await commitExcelImport(validRows, req.user._id, {
         skipDuplicates: req.body.skipDuplicates !== 'false',
       });
+      if (result.importedCount > 0) {
+        await logActivity({
+          user: req.user,
+          action: 'IMPORT_EXCEL',
+          entityType: 'Excel',
+          summary: `Imported ${result.importedCount} transaction(s) from Excel`,
+        });
+      }
       return res.status(200).json({
         success: true,
         message: `Imported ${result.importedCount} transaction(s).`,
@@ -85,6 +94,14 @@ export async function importExcel(req, res, next) {
     }
 
     const result = await commitExcelImport(rows, req.user._id, { skipDuplicates });
+    if (result.importedCount > 0) {
+      await logActivity({
+        user: req.user,
+        action: 'IMPORT_EXCEL',
+        entityType: 'Excel',
+        summary: `Imported ${result.importedCount} transaction(s) from Excel`,
+      });
+    }
     res.status(200).json({
       success: true,
       message: `Imported ${result.importedCount} transaction(s).`,

@@ -1,12 +1,21 @@
-import { useEffect, useState } from 'react';
-import { Plus, Save, ShieldCheck, Info } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Plus, Save, ShieldCheck, Info, KeyRound, History, RefreshCw } from 'lucide-react';
 import { api, getErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getMoneyStatusColorClass } from '../utils/format';
 
+const ACTION_BADGES = {
+  CREATE_TRANSACTION: { label: 'Added', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  UPDATE_TRANSACTION: { label: 'Edited', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  DELETE_TRANSACTION: { label: 'Deleted', cls: 'bg-red-50 text-red-700 border-red-200' },
+  IMPORT_EXCEL: { label: 'Imported', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  UPDATE_SETTINGS: { label: 'Settings', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
+  UPDATE_ACCOUNT: { label: 'Account', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+};
+
 export default function SettingsPage() {
-  const { user, setUser, settings, refreshSettings, bumpDataVersion } = useAuth();
+  const { user, setUser, settings, users, refreshSettings, dataVersion, bumpDataVersion } = useAuth();
   const toast = useToast();
 
   const [deliveryApps, setDeliveryApps] = useState([]);
@@ -26,10 +35,39 @@ export default function SettingsPage() {
 
   // Account settings
   const [name, setName] = useState(user?.name || '');
+  const [username, setUsername] = useState(user?.username || '');
   const [email, setEmail] = useState(user?.email || '');
+  const [savingAccount, setSavingAccount] = useState(false);
+
+  // Separate Change Password section
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [savingAccount, setSavingAccount] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  // Activity / Last Updates Log
+  const [activityData, setActivityData] = useState({ lastUpdatesByUser: [], activities: [] });
+  const [activityActor, setActivityActor] = useState('all');
+  const [loadingActivity, setLoadingActivity] = useState(true);
+
+  const fetchActivity = useCallback(async () => {
+    setLoadingActivity(true);
+    try {
+      const params = { limit: 40 };
+      if (activityActor !== 'all') params.actor = activityActor;
+      const res = await api.get('/settings/activity', { params });
+      setActivityData(res.data.data || { lastUpdatesByUser: [], activities: [] });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to load recent activity.'));
+    } finally {
+      setLoadingActivity(false);
+    }
+  }, [activityActor, toast]);
+
+  useEffect(() => {
+    fetchActivity();
+  }, [fetchActivity, dataVersion]);
 
   useEffect(() => {
     if (settings) {
@@ -43,6 +81,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) {
       setName(user.name || '');
+      setUsername(user.username || '');
       setEmail(user.email || '');
     }
   }, [user]);
@@ -162,20 +201,53 @@ export default function SettingsPage() {
     e.preventDefault();
     setSavingAccount(true);
     try {
-      const payload = { name: name.trim(), email: email.trim() };
-      if (newPassword) {
-        payload.currentPassword = currentPassword;
-        payload.newPassword = newPassword;
-      }
+      const payload = {
+        name: name.trim(),
+        username: username.trim().toLowerCase(),
+        email: email.trim(),
+      };
       const res = await api.put('/auth/account', payload);
       setUser(res.data.data.user);
-      setCurrentPassword('');
-      setNewPassword('');
-      toast.success('Account settings updated');
+      bumpDataVersion();
+      toast.success('Account details updated');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to update account.'));
     } finally {
       setSavingAccount(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (!currentPassword || !newPassword) {
+      toast.error('Please enter your current and new password.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('New password and confirmation do not match.');
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      await api.put('/auth/account', {
+        currentPassword,
+        newPassword,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowChangePassword(false);
+      bumpDataVersion();
+      toast.success('Password changed successfully');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to change password.'));
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -409,7 +481,7 @@ export default function SettingsPage() {
         </section>
 
         {/* User Account Settings */}
-        <section className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs space-y-3">
+        <section className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">Your Account Settings</h2>
             <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
@@ -417,17 +489,34 @@ export default function SettingsPage() {
               @{user?.username}
             </span>
           </div>
+
           <form onSubmit={handleSaveAccount} className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Display Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                className="w-full min-h-[38px] rounded-lg border border-slate-300 px-3 text-sm"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Display Name</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  className="w-full min-h-[38px] rounded-lg border border-slate-300 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Username (for Login)
+                </label>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  placeholder="e.g. yash"
+                  className="w-full min-h-[38px] rounded-lg border border-slate-300 px-3 text-sm"
+                />
+              </div>
             </div>
+
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
               <input
@@ -438,42 +527,258 @@ export default function SettingsPage() {
                 className="w-full min-h-[38px] rounded-lg border border-slate-300 px-3 text-sm"
               />
             </div>
-            <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Current Password (if changing)
-                </label>
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full min-h-[38px] rounded-lg border border-slate-300 px-3 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Min 6 characters"
-                  className="w-full min-h-[38px] rounded-lg border border-slate-300 px-3 text-sm"
-                />
-              </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={savingAccount}
+                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-navy-800 px-4 py-2 text-xs font-medium text-white hover:bg-navy-900 disabled:opacity-60"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {savingAccount ? 'Updating...' : 'Save Account Details'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowChangePassword((prev) => !prev)}
+                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                Change Password
+              </button>
             </div>
-            <button
-              type="submit"
-              disabled={savingAccount}
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-navy-800 px-4 py-2 text-xs font-medium text-white hover:bg-navy-900 disabled:opacity-60"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {savingAccount ? 'Updating...' : 'Save Account Changes'}
-            </button>
           </form>
+
+          {showChangePassword && (
+            <form
+              onSubmit={handleChangePassword}
+              className="pt-3 border-t border-slate-200 space-y-3 bg-slate-50/70 rounded-lg p-3"
+            >
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Change Password
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Current Password
+                  </label>
+                  <input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                    className="w-full min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    placeholder="Min 6 characters"
+                    className="w-full min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    placeholder="Re-enter password"
+                    className="w-full min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={changingPassword}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-navy-800 px-4 py-1.5 text-xs font-medium text-white hover:bg-navy-900 disabled:opacity-60"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {changingPassword ? 'Changing...' : 'Update Password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowChangePassword(false);
+                    setCurrentPassword('');
+                    setNewPassword('');
+                    setConfirmPassword('');
+                  }}
+                  className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
         </section>
       </div>
+
+      {/* Recent Activity & Last Updates by Partner */}
+      <section className="rounded-xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <History className="w-5 h-5 text-navy-700" />
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Recent Activity & Last Updates
+              </h2>
+              <p className="text-xs text-slate-500">
+                Tracks what Yash and Vaibhav recently added, edited, deleted, or updated with exact timestamps (IST)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={activityActor}
+              onChange={(e) => setActivityActor(e.target.value)}
+              aria-label="Filter activity by partner"
+              className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+            >
+              <option value="all">All Partners</option>
+              {users.map((u) => (
+                <option key={u._id} value={u.name}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={fetchActivity}
+              disabled={loadingActivity}
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingActivity ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        {/* Last Update Summary Cards per Partner */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {activityData.lastUpdatesByUser.map((partner) => {
+            const isYash = partner.name?.toLowerCase().includes('yash');
+            const badgeStyle = ACTION_BADGES[partner.action] || {
+              label: 'Activity',
+              cls: 'bg-slate-100 text-slate-700 border-slate-200',
+            };
+            return (
+              <div
+                key={partner.userId}
+                className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-xs font-semibold ${
+                        isYash
+                          ? 'bg-blue-50 text-blue-800 border-blue-200'
+                          : 'bg-purple-50 text-purple-800 border-purple-200'
+                      }`}
+                    >
+                      Last Update: {partner.name}
+                    </span>
+                    {partner.action && (
+                      <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${badgeStyle.cls}`}>
+                        {badgeStyle.label}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                    {partner.formattedDateTime || '—'}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-800 font-medium">{partner.summary}</p>
+                {partner.changes?.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {partner.changes.map((c, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1 rounded bg-white border border-slate-200 px-2 py-0.5 text-[11px] text-slate-700"
+                      >
+                        <strong>{c.field}:</strong> {c.from} → {c.to}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Chronological Activity Log */}
+        <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 overflow-hidden">
+          {loadingActivity ? (
+            <div className="p-6 text-center text-xs text-slate-500">Loading activity history...</div>
+          ) : activityData.activities.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-500">
+              No activity entries yet for this filter. Any new edits, additions, deletions, or settings updates will appear here.
+            </div>
+          ) : (
+            activityData.activities.map((item) => {
+              const isYash = item.actorName?.toLowerCase().includes('yash');
+              const badgeStyle = ACTION_BADGES[item.action] || {
+                label: item.action,
+                cls: 'bg-slate-100 text-slate-700 border-slate-200',
+              };
+              return (
+                <div
+                  key={item._id}
+                  className="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 hover:bg-slate-50/70"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${
+                          isYash
+                            ? 'bg-blue-50 text-blue-800 border-blue-200'
+                            : 'bg-purple-50 text-purple-800 border-purple-200'
+                        }`}
+                      >
+                        {item.actorName}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${badgeStyle.cls}`}>
+                        {badgeStyle.label}
+                      </span>
+                      <span className="text-xs sm:text-sm text-slate-800 font-medium">
+                        {item.summary}
+                      </span>
+                    </div>
+
+                    {item.changes?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pl-0.5">
+                        {item.changes.map((c, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
+                          >
+                            <strong>{c.field}:</strong> {c.from} → {c.to}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-[11px] text-slate-500 whitespace-nowrap tabular-nums shrink-0">
+                    {item.formattedDateTime}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </section>
     </div>
   );
 }

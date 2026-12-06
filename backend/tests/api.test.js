@@ -14,6 +14,7 @@ import { getOrCreateSettings } from '../src/models/Settings.js';
 import { formatDateDDMMYY, resolveDateRange } from '../src/utils/dateRange.js';
 import { inspectExcelDate } from '../src/services/excelService.js';
 import { normalizeMongoUri } from '../src/config/db.js';
+import { askGeminiWithContext } from '../src/services/chatService.js';
 
 let mongod;
 let app;
@@ -478,5 +479,97 @@ describe('Porter & Delivery Earning Tracker - Full Integration Suite', () => {
       normalizeMongoUri('MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/db'),
       'mongodb+srv://user:pass@cluster.mongodb.net/db'
     );
+  });
+
+  it('8. Allows updating username & password in Account Settings and logging in with username', async () => {
+    // Reject duplicate username
+    const dupRes = await request(app)
+      .put('/api/auth/account')
+      .set('Authorization', `Bearer ${yashToken}`)
+      .send({ username: 'vaibhav' });
+    assert.equal(dupRes.status, 409);
+
+    // Update username and password for Yash
+    const updateRes = await request(app)
+      .put('/api/auth/account')
+      .set('Authorization', `Bearer ${yashToken}`)
+      .send({
+        username: 'yash_driver',
+        currentPassword: 'YashTestPassword123',
+        newPassword: 'YashNewPassword456',
+      });
+    assert.equal(updateRes.status, 200);
+    assert.equal(updateRes.body.data.user.username, 'yash_driver');
+
+    // Login using the new username & new password
+    const newLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'yash_driver', password: 'YashNewPassword456' });
+    assert.equal(newLogin.status, 200);
+    assert.equal(newLogin.body.data.user.username, 'yash_driver');
+  });
+
+  it('9. AI Chatbot returns helpful error when GEMINI_API_KEY is missing and queries live DB snapshot when configured', async () => {
+    delete process.env.GEMINI_API_KEY;
+    const missingKeyRes = await request(app)
+      .post('/api/chat')
+      .set('Authorization', `Bearer ${vaibhavToken}`)
+      .send({ message: 'What is my net profit?' });
+    assert.equal(missingKeyRes.status, 503);
+    assert.match(missingKeyRes.body.message, /GEMINI_API_KEY/i);
+
+    process.env.GEMINI_API_KEY = 'fake-test-key';
+    let capturedBody = null;
+    const mockFetch = async (_url, opts) => {
+      capturedBody = JSON.parse(opts.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: 'Your total income is ₹2,674.50 and net profit is ₹2,150.50.' }],
+              },
+            },
+          ],
+        }),
+      };
+    };
+
+    const result = await askGeminiWithContext({
+      message: 'What is my net profit?',
+      userName: 'Vaibhav',
+      fetchImpl: mockFetch,
+    });
+    delete process.env.GEMINI_API_KEY;
+
+    assert.match(result.reply, /2,674\.50/);
+    const sysText = capturedBody.systemInstruction.parts[0].text;
+    assert.ok(sysText.includes('Shadowfax App Wallet'));
+    assert.ok(sysText.includes('"pending":150'));
+    assert.ok(sysText.includes('"received":350'));
+  });
+
+  it('10. Records and returns Recent Activity & Last Updates for Yash and Vaibhav with field diffs', async () => {
+    const actAll = await request(app)
+      .get('/api/settings/activity')
+      .set('Authorization', `Bearer ${yashToken}`);
+
+    assert.equal(actAll.status, 200);
+    assert.ok(actAll.body.data.activities.length > 0);
+    assert.equal(actAll.body.data.lastUpdatesByUser.length, 2);
+
+    const editLog = actAll.body.data.activities.find((a) => a.action === 'UPDATE_TRANSACTION');
+    assert.ok(editLog);
+    assert.ok(editLog.formattedDateTime.length > 0);
+    assert.ok(Array.isArray(editLog.changes) && editLog.changes.length > 0);
+
+    const actVaibhav = await request(app)
+      .get('/api/settings/activity')
+      .query({ actor: 'Vaibhav' })
+      .set('Authorization', `Bearer ${yashToken}`);
+    assert.equal(actVaibhav.status, 200);
+    assert.ok(actVaibhav.body.data.activities.every((a) => a.actorName === 'Vaibhav'));
   });
 });
