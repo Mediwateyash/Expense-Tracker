@@ -42,6 +42,14 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
 
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      service: 'Porter & Delivery Earning Tracker API',
+      health: '/api/health',
+    });
+  });
+
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ success: true, status: 'ok', timezone: 'Asia/Kolkata' });
   });
