@@ -25,11 +25,19 @@ export function createApp() {
     .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
+  const isAllowedOrigin = (origin) => {
+    if (!origin) return true;
+    const clean = origin.replace(/\/+$/, '');
+    if (allowedOrigins.includes(clean)) return true;
+    if (process.env.NODE_ENV !== 'production') return true;
+    return /^https:\/\/expense-tracker-frontend[a-z0-9-]*\.vercel\.app$/i.test(clean);
+  };
+
   app.use(helmet());
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+        if (isAllowedOrigin(origin)) {
           callback(null, true);
         } else {
           callback(new Error(`Origin ${origin} not allowed by CORS`));
