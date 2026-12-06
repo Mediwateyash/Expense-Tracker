@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Send, X, Trash2, Sparkles, AlertCircle } from 'lucide-react';
 import { api, getErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { CourierInlineLoader } from './WakeupLoader';
 
 const QUICK_PROMPTS = [
   'What is my total income, expenses, and net profit?',
@@ -256,8 +257,8 @@ export default function ChatBotWidget() {
 
             {sending && (
               <div className="flex justify-start">
-                <div className="rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs text-slate-500">
-                  Checking live records...
+                <div className="rounded-xl bg-white border border-slate-200 px-3.5 py-1.5 shadow-xs">
+                  <CourierInlineLoader label="Checking live trips & balances..." compact />
                 </div>
               </div>
             )}

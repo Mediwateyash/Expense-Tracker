@@ -11,6 +11,7 @@ import { api, getErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatINR } from '../utils/format';
+import { CourierInlineLoader } from './WakeupLoader';
 
 export default function ExcelImportModal({ open, onClose, onImported }) {
   const { bumpDataVersion } = useAuth();
@@ -263,9 +264,7 @@ export default function ExcelImportModal({ open, onClose, onImported }) {
           </div>
 
           {loadingPreview && (
-            <div className="text-center py-8 text-sm text-slate-500">
-              Analyzing spreadsheet rows, dates, and duplicates...
-            </div>
+            <CourierInlineLoader label="Unpacking spreadsheet rows, dates & duplicates..." />
           )}
 
           {preview && !loadingPreview && (

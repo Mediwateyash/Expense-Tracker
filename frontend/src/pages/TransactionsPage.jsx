@@ -30,6 +30,7 @@ import {
 import TransactionModal from '../components/TransactionModal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ExcelImportModal from '../components/ExcelImportModal';
+import { CourierInlineLoader } from '../components/WakeupLoader';
 
 const INITIAL_FILTERS = {
   search: '',
@@ -748,8 +749,8 @@ export default function TransactionsPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-sm text-slate-500">
-                    Loading transactions...
+                  <td colSpan={10} className="px-4 py-4">
+                    <CourierInlineLoader label="Delivering your transactions..." />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
@@ -890,8 +891,8 @@ export default function TransactionsPage() {
       {/* Mobile Cards Layout */}
       <div className="md:hidden space-y-2.5">
         {loading ? (
-          <div className="rounded-xl bg-white border border-slate-200 p-6 text-center text-sm text-slate-500">
-            Loading transactions...
+          <div className="rounded-xl bg-white border border-slate-200 p-4">
+            <CourierInlineLoader label="Delivering your transactions..." />
           </div>
         ) : rows.length === 0 ? (
           <div className="rounded-xl bg-white border border-slate-200 p-8 text-center space-y-2">

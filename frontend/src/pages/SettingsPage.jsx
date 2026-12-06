@@ -4,6 +4,7 @@ import { api, getErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getMoneyStatusColorClass } from '../utils/format';
+import { CourierInlineLoader } from '../components/WakeupLoader';
 
 const ACTION_BADGES = {
   CREATE_TRANSACTION: { label: 'Added', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -723,7 +724,7 @@ export default function SettingsPage() {
         {/* Chronological Activity Log */}
         <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 overflow-hidden">
           {loadingActivity ? (
-            <div className="p-6 text-center text-xs text-slate-500">Loading activity history...</div>
+            <CourierInlineLoader label="Checking recent Yash & Vaibhav updates..." compact />
           ) : activityData.activities.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500">
               No activity entries yet for this filter. Any new edits, additions, deletions, or settings updates will appear here.

@@ -21,6 +21,7 @@ import {
 } from '../utils/format';
 import DateRangeBar from '../components/DateRangeBar';
 import ConfirmDialog from '../components/ConfirmDialog';
+import { CourierInlineLoader } from '../components/WakeupLoader';
 
 export default function AppPerformancePage() {
   const { settings, dataVersion, bumpDataVersion } = useAuth();
@@ -370,8 +371,8 @@ export default function AppPerformancePage() {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
-                      Loading...
+                    <td colSpan={5} className="px-4 py-4">
+                      <CourierInlineLoader label="Loading app trip stats..." compact />
                     </td>
                   </tr>
                 ) : (

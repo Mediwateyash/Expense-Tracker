@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { downloadBlob, formatINR } from '../utils/format';
 import DateRangeBar from '../components/DateRangeBar';
+import { CourierInlineLoader } from '../components/WakeupLoader';
 
 const TABS = [
   { id: 'overview', label: 'Overview & Categories' },
@@ -155,8 +156,8 @@ export default function ReportsPage() {
       )}
 
       {loading ? (
-        <div className="rounded-xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
-          Generating reports...
+        <div className="rounded-xl bg-white border border-slate-200 p-4">
+          <CourierInlineLoader label="Dispatching your financial reports..." />
         </div>
       ) : activeTab === 'overview' ? (
         <div className="space-y-5">

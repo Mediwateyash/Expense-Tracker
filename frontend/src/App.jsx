@@ -9,7 +9,7 @@ import AppPerformancePage from './pages/AppPerformancePage';
 import WalletsPage from './pages/WalletsPage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
-import WakeupLoader from './components/WakeupLoader';
+import WakeupLoader, { GlobalColdStartLoader } from './components/WakeupLoader';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -39,6 +39,7 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
+          <GlobalColdStartLoader />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route

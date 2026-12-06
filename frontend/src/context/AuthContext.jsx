@@ -31,7 +31,7 @@ export function AuthProvider({ children }) {
     const token = localStorage.getItem('porter_tracker_token');
     if (!token) {
       // Silently pre-warm the Render backend while the user types login credentials
-      api.get('/health').catch(() => {});
+      api.get('/health', { skipGlobalLoader: true }).catch(() => {});
       setLoading(false);
       return;
     }

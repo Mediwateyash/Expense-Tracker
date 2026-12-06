@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { downloadBlob, formatINR, getPaymentModeColorClass } from '../utils/format';
 import DateRangeBar from '../components/DateRangeBar';
+import { CourierInlineLoader } from '../components/WakeupLoader';
 
 export default function WalletsPage() {
   const { dataVersion } = useAuth();
@@ -277,8 +278,8 @@ export default function WalletsPage() {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500">
-                      Loading...
+                    <td colSpan={7} className="px-4 py-4">
+                      <CourierInlineLoader label="Counting Cash & UPI balances..." compact />
                     </td>
                   </tr>
                 ) : (
