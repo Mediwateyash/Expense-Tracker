@@ -84,6 +84,16 @@ export function getCurrentISTDate() {
   return getCurrentISTDatetimeLocal().slice(0, 10);
 }
 
+export function getWeekdayName(dateInput, short = false) {
+  if (!dateInput) return '';
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: IST_TZ,
+    weekday: short ? 'short' : 'long',
+  }).format(d);
+}
+
 export function downloadBlob(blob, filename) {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');

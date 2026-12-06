@@ -26,6 +26,7 @@ import {
   formatTimeIST,
   getMoneyStatusColorClass,
   getPaymentModeColorClass,
+  getWeekdayName,
 } from '../utils/format';
 import TransactionModal from '../components/TransactionModal';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -791,9 +792,10 @@ export default function TransactionsPage() {
                         <div className="font-medium text-slate-900 tabular-nums">
                           {formatDateDDMMYY(tx.date)}
                         </div>
-                        {tx.hasTime !== false && (
-                          <div className="text-[11px] text-slate-500">{formatTimeIST(tx.date)}</div>
-                        )}
+                        <div className="text-[11px] text-slate-500">
+                          {getWeekdayName(tx.date, true)}
+                          {tx.hasTime !== false ? ` • ${formatTimeIST(tx.date)}` : ''}
+                        </div>
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <span
@@ -946,7 +948,7 @@ export default function TransactionsPage() {
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       <span>
-                        {formatDateDDMMYY(tx.date)}
+                        {formatDateDDMMYY(tx.date)} ({getWeekdayName(tx.date, true)})
                         {tx.hasTime !== false ? ` • ${formatTimeIST(tx.date)}` : ''}
                       </span>
                       <span

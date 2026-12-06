@@ -18,6 +18,7 @@ import {
   formatINR,
   getCurrentISTDate,
   toISTDatetimeLocal,
+  getWeekdayName,
 } from '../utils/format';
 import DateRangeBar from '../components/DateRangeBar';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -229,7 +230,14 @@ export default function AppPerformancePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Date *</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-medium text-slate-600">Date *</label>
+                {workDate && (
+                  <span className="text-[11px] font-semibold text-navy-700">
+                    {getWeekdayName(`${workDate}T12:00:00+05:30`)}
+                  </span>
+                )}
+              </div>
               <input
                 type="date"
                 value={workDate}
@@ -426,6 +434,7 @@ export default function AppPerformancePage() {
             <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
               <tr>
                 <th className="px-4 py-2.5 text-left">Date</th>
+                <th className="px-4 py-2.5 text-left">Day</th>
                 <th className="px-4 py-2.5 text-right">Hours</th>
                 <th className="px-4 py-2.5 text-right">Minutes</th>
                 <th className="px-4 py-2.5 text-left">App</th>
@@ -437,7 +446,7 @@ export default function AppPerformancePage() {
             <tbody className="divide-y divide-slate-100">
               {workLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-xs text-slate-500">
+                  <td colSpan={8} className="px-4 py-6 text-center text-xs text-slate-500">
                     No work hours logged in this period yet. Add date and hours above to see ₹/min.
                   </td>
                 </tr>
@@ -446,6 +455,9 @@ export default function AppPerformancePage() {
                   <tr key={w._id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-2.5 font-medium text-slate-900 tabular-nums">
                       {formatDateDDMMYY(w.date)}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-700 font-medium">
+                      {w.dayName || getWeekdayName(w.date)}
                     </td>
                     <td className="px-4 py-2.5 text-right font-semibold text-navy-800 tabular-nums">
                       {w.hours} hrs

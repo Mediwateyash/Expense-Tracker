@@ -5,6 +5,8 @@ import {
   IndianRupee,
   Clock,
   Gauge,
+  CalendarDays,
+  Award,
   Plus,
   Download,
   RefreshCw,
@@ -55,6 +57,21 @@ export default function DashboardPage() {
   const [appPerformance, setAppPerformance] = useState([]);
   const [walletBalances, setWalletBalances] = useState([]);
   const [charts, setCharts] = useState({ earningsByApp: [], walletBalances: [] });
+  const [dayAnalytics, setDayAnalytics] = useState({
+    overview: {
+      activeDays: 0,
+      workDays: 0,
+      avgIncomePerDay: 0,
+      avgProfitPerDay: 0,
+      avgHoursPerDay: 0,
+      avgMinutesPerDay: 0,
+      bestDay: null,
+      bestWeekday: null,
+    },
+    dailyLogs: [],
+    weekdaySummary: [],
+  });
+  const [dayTab, setDayTab] = useState('daily'); // 'daily' | 'weekday'
   const [loading, setLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState('');
@@ -71,17 +88,19 @@ export default function DashboardPage() {
         if (dateFilter.endDate) params.endDate = dateFilter.endDate;
       }
 
-      const [sumRes, appRes, walletRes, chartRes] = await Promise.all([
+      const [sumRes, appRes, walletRes, chartRes, dayRes] = await Promise.all([
         api.get('/dashboard/summary', { params }),
         api.get('/dashboard/app-performance', { params }),
         api.get('/dashboard/wallet-balances', { params }),
         api.get('/dashboard/charts', { params }),
+        api.get('/dashboard/day-analytics', { params }),
       ]);
 
       setSummary(sumRes.data.data);
       setAppPerformance(appRes.data.data);
       setWalletBalances(walletRes.data.data);
       setCharts(chartRes.data.data);
+      setDayAnalytics(dayRes.data.data);
       setHasLoadedOnce(true);
     } catch (err) {
       setError(getErrorMessage(err, 'Unable to load dashboard data.'));
@@ -486,6 +505,270 @@ export default function DashboardPage() {
                 <Bar dataKey="netBalance" name="Net Balance" fill="#37608F" radius={[0, 3, 3, 0]} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
+      {/* E. Day-Wise Dashboard & Averages */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Day-Wise Performance & Averages
+            </h2>
+            <p className="text-xs text-slate-500">
+              Daily and weekday earnings, hours worked, average per trip, and ₹/min breakdown
+            </p>
+          </div>
+
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 self-start">
+            <button
+              type="button"
+              onClick={() => setDayTab('daily')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                dayTab === 'daily'
+                  ? 'bg-navy-800 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              By Date ({dayAnalytics.dailyLogs.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setDayTab('weekday')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                dayTab === 'weekday'
+                  ? 'bg-navy-800 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              By Day (Mon–Sun)
+            </button>
+          </div>
+        </div>
+
+        {/* 4 Daily Average KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="rounded-xl bg-white border border-slate-200 p-3.5 shadow-xs">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span>Active Days</span>
+              <CalendarDays className="w-4 h-4 text-navy-600" />
+            </div>
+            <div className="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">
+              {dayAnalytics.overview.activeDays} day
+              {dayAnalytics.overview.activeDays === 1 ? '' : 's'}
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500">
+              {dayAnalytics.overview.workDays} day(s) with work hours
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white border border-slate-200 p-3.5 shadow-xs">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span>Avg Earn / Day</span>
+              <TrendingUp className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div className="mt-1.5 text-xl font-bold text-emerald-700 tabular-nums">
+              {formatINR(dayAnalytics.overview.avgIncomePerDay)}
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              Avg Net: {formatINR(dayAnalytics.overview.avgProfitPerDay)} / day
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white border border-slate-200 p-3.5 shadow-xs">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span>Avg Time / Day</span>
+              <Clock className="w-4 h-4 text-navy-600" />
+            </div>
+            <div className="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">
+              {dayAnalytics.overview.avgHoursPerDay} hrs
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+              ~{dayAnalytics.overview.avgMinutesPerDay} mins per logged day
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white border border-slate-200 p-3.5 shadow-xs">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span>Best Earning Day</span>
+              <Award className="w-4 h-4 text-amber-600" />
+            </div>
+            <div className="mt-1.5 text-xl font-bold text-navy-800 tabular-nums">
+              {dayAnalytics.overview.bestDay
+                ? formatINR(dayAnalytics.overview.bestDay.income)
+                : '₹0.00'}
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500">
+              {dayAnalytics.overview.bestDay
+                ? `${dayAnalytics.overview.bestDay.shortDay}, ${dayAnalytics.overview.bestDay.formattedDate} (${dayAnalytics.overview.bestDay.tripCount} trips)`
+                : 'No trips in range'}
+            </div>
+          </div>
+        </div>
+
+        {/* Day-Wise Chart + Table */}
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div className="xl:col-span-2 rounded-xl bg-white border border-slate-200 shadow-xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {dayTab === 'daily'
+                  ? 'Daily Earnings, Time & Averages'
+                  : 'Weekday Performance (Mon – Sun)'}
+              </h3>
+              {dayAnalytics.overview.bestWeekday && dayTab === 'weekday' && (
+                <span className="text-xs font-medium text-emerald-700">
+                  Top Weekday: {dayAnalytics.overview.bestWeekday.dayName} (
+                  {formatINR(dayAnalytics.overview.bestWeekday.totalIncome)})
+                </span>
+              )}
+            </div>
+
+            <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
+              {dayTab === 'daily' ? (
+                <table className="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                  <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2.5 text-left">Date</th>
+                      <th className="px-3 py-2.5 text-left">Day</th>
+                      <th className="px-3 py-2.5 text-right">Trips</th>
+                      <th className="px-3 py-2.5 text-right">Income</th>
+                      <th className="px-3 py-2.5 text-right">Expenses</th>
+                      <th className="px-3 py-2.5 text-right">Net Profit</th>
+                      <th className="px-3 py-2.5 text-right">Time</th>
+                      <th className="px-3 py-2.5 text-right">Avg/Trip</th>
+                      <th className="px-3 py-2.5 text-right">₹/Min</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dayAnalytics.dailyLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="px-4 py-6 text-center text-xs text-slate-500">
+                          No daily records in this date range.
+                        </td>
+                      </tr>
+                    ) : (
+                      dayAnalytics.dailyLogs.map((d) => (
+                        <tr key={d.dateKey} className="hover:bg-slate-50/80">
+                          <td className="px-3 py-2 font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                            {d.formattedDate}
+                          </td>
+                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{d.shortDay}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{d.tripCount}</td>
+                          <td className="px-3 py-2 text-right font-medium text-emerald-700 tabular-nums">
+                            {formatINR(d.income)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-red-700 tabular-nums">
+                            {formatINR(d.expenses)}
+                          </td>
+                          <td
+                            className={`px-3 py-2 text-right font-semibold tabular-nums ${
+                              d.netProfit < 0 ? 'text-red-700' : 'text-navy-800'
+                            }`}
+                          >
+                            {formatINR(d.netProfit)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-slate-700 tabular-nums whitespace-nowrap">
+                            {d.hours > 0 ? `${d.hours}h` : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right text-slate-700 tabular-nums">
+                            {d.tripCount > 0 ? formatINR(d.avgPerTrip) : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-medium text-navy-800 tabular-nums">
+                            {d.minutes > 0 ? formatINR(d.rsPerMin) : '—'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                  <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2.5 text-left">Day</th>
+                      <th className="px-3 py-2.5 text-right">Days</th>
+                      <th className="px-3 py-2.5 text-right">Trips</th>
+                      <th className="px-3 py-2.5 text-right">Income</th>
+                      <th className="px-3 py-2.5 text-right">Avg/Day</th>
+                      <th className="px-3 py-2.5 text-right">Hours</th>
+                      <th className="px-3 py-2.5 text-right">Avg/Trip</th>
+                      <th className="px-3 py-2.5 text-right">₹/Min</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dayAnalytics.weekdaySummary.map((w) => (
+                      <tr key={w.dayName} className="hover:bg-slate-50/80">
+                        <td className="px-3 py-2 font-medium text-slate-900">{w.dayName}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-600">
+                          {w.daysCount}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">{w.tripCount}</td>
+                        <td className="px-3 py-2 text-right font-medium text-emerald-700 tabular-nums">
+                          {formatINR(w.income)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-semibold text-navy-800 tabular-nums">
+                          {formatINR(w.avgIncomePerDay)}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-700">
+                          {w.hours > 0 ? `${w.hours}h` : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-700">
+                          {w.tripCount > 0 ? formatINR(w.avgPerTrip) : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right font-medium text-navy-800 tabular-nums">
+                          {w.minutes > 0 ? formatINR(w.rsPerMin) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+
+          {/* Day Chart */}
+          <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs">
+            <h3 className="text-sm font-semibold text-slate-900">
+              {dayTab === 'daily' ? 'Daily Income vs Net Profit' : 'Earnings by Weekday (Mon–Sun)'}
+            </h3>
+            <p className="text-xs text-slate-500 mb-3">
+              {dayTab === 'daily'
+                ? 'Recent active dates (chronological)'
+                : 'Which day of the week earns most'}
+            </p>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={
+                    dayTab === 'daily'
+                      ? [...dayAnalytics.dailyLogs].reverse().slice(-14).map((d) => ({
+                          label: `${d.shortDay} ${d.formattedDate.slice(0, 5)}`,
+                          income: d.income,
+                          netProfit: d.netProfit,
+                        }))
+                      : dayAnalytics.weekdaySummary.map((w) => ({
+                          label: w.shortDay,
+                          income: w.income,
+                          netProfit: w.netProfit,
+                        }))
+                  }
+                  margin={{ top: 8, right: 8, left: 0, bottom: 8 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#334155' }} />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tickFormatter={(v) => `₹${v}`}
+                    width={52}
+                  />
+                  <Tooltip formatter={(v, name) => [formatINR(v), name]} />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Bar dataKey="income" name="Income" fill="#16A34A" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="netProfit" name="Net Profit" fill="#37608F" radius={[3, 3, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </section>

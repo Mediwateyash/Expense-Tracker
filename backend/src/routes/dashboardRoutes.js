@@ -4,6 +4,7 @@ import {
   getAppPerformance,
   getWalletBalances,
   getCharts,
+  getDayAnalytics,
 } from '../controllers/dashboardController.js';
 import { protect } from '../middleware/auth.js';
 
@@ -15,5 +16,6 @@ router.get('/summary', getSummary);
 router.get('/app-performance', getAppPerformance);
 router.get('/wallet-balances', getWalletBalances);
 router.get('/charts', getCharts);
+router.get('/day-analytics', getDayAnalytics);
 
 export default router;

@@ -621,4 +621,35 @@ describe('Porter & Delivery Earning Tracker - Full Integration Suite', () => {
     assert.equal(sumAfterDel.body.data.workSummary.totalHours, 0);
     assert.equal(sumAfterDel.body.data.workSummary.rsPerMin, 0);
   });
+
+  it('12. Returns Day-Wise and Weekday (Mon-Sun) analytics with daily averages and best day', async () => {
+    const workEntry = await request(app)
+      .post('/api/work-logs')
+      .set('Authorization', `Bearer ${yashToken}`)
+      .send({
+        date: '2026-12-05',
+        hours: 4,
+        notes: 'Saturday shift',
+      });
+    assert.equal(workEntry.status, 201);
+    assert.equal(workEntry.body.data.dayName, 'Saturday');
+
+    const dayRes = await request(app)
+      .get('/api/dashboard/day-analytics')
+      .set('Authorization', `Bearer ${yashToken}`);
+
+    assert.equal(dayRes.status, 200);
+    const { overview, dailyLogs, weekdaySummary } = dayRes.body.data;
+    assert.ok(overview.activeDays > 0);
+    assert.ok(overview.avgIncomePerDay > 0);
+    assert.equal(overview.avgHoursPerDay, 4);
+    assert.ok(overview.bestDay);
+    assert.equal(weekdaySummary.length, 7);
+
+    const dec5 = dailyLogs.find((d) => d.formattedDate === '05/12/26');
+    assert.ok(dec5);
+    assert.equal(dec5.dayName, 'Saturday');
+    assert.equal(dec5.hours, 4);
+    assert.ok(dec5.rsPerMin > 0);
+  });
 });

@@ -52,6 +52,21 @@ export function formatDateTimeDDMMYY(date) {
   return `${formatDateDDMMYY(d)} ${hh}:${min} ${ampm}`;
 }
 
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SHORT_WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function getISTWeekday(date) {
+  if (!date) return { dayName: '', shortDay: '', dayIndex: -1 };
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return { dayName: '', shortDay: '', dayIndex: -1 };
+  const { dayOfWeek } = getISTParts(d);
+  return {
+    dayName: WEEKDAY_NAMES[dayOfWeek],
+    shortDay: SHORT_WEEKDAY_NAMES[dayOfWeek],
+    dayIndex: dayOfWeek,
+  };
+}
+
 /**
  * Parse a YYYY-MM-DD string as IST start or end of day.
  */

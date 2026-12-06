@@ -1,14 +1,17 @@
 import mongoose from 'mongoose';
 import { WorkLog } from '../models/WorkLog.js';
 import { ApiError } from '../utils/ApiError.js';
-import { formatDateDDMMYY, parseTransactionDate, resolveDateRange } from '../utils/dateRange.js';
+import { formatDateDDMMYY, getISTWeekday, parseTransactionDate, resolveDateRange } from '../utils/dateRange.js';
 import { logActivity } from '../services/activityService.js';
 
 function serializeWorkLog(doc) {
   const obj = typeof doc.toJSON === 'function' ? doc.toJSON() : { ...doc };
+  const { dayName, shortDay } = getISTWeekday(obj.date);
   return {
     ...obj,
     formattedDate: formatDateDDMMYY(obj.date),
+    dayName,
+    shortDay,
   };
 }
 

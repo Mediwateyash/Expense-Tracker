@@ -6,8 +6,9 @@ import {
   computeSummary,
   computeAppPerformance,
   computeWalletBalances,
+  computeDayAnalytics,
 } from './dashboardService.js';
-import { formatDateDDMMYY, formatDateTimeDDMMYY } from '../utils/dateRange.js';
+import { formatDateDDMMYY, formatDateTimeDDMMYY, getISTWeekday } from '../utils/dateRange.js';
 import { fromPaise } from '../utils/money.js';
 
 export async function buildFinancialContextSnapshot() {
@@ -40,6 +41,7 @@ export async function buildFinancialContextSnapshot() {
     moneyStatusAgg,
     recentTxs,
     recentWorkLogs,
+    dayAnalyticsAll,
   ] = await Promise.all([
     computeSummary(allFilter),
     computeSummary(todayFilter),
@@ -86,6 +88,7 @@ export async function buildFinancialContextSnapshot() {
       .sort({ date: -1, createdAt: -1 })
       .limit(60)
       .populate('createdBy', 'name username'),
+    computeDayAnalytics(allFilter),
   ]);
 
   const moneyStatusBreakdown = {};
@@ -144,12 +147,14 @@ export async function buildFinancialContextSnapshot() {
     })),
     recentWorkLogs: recentWorkLogs.map((w) => ({
       date: formatDateDDMMYY(w.date),
+      dayName: getISTWeekday(w.date).dayName,
       hours: w.hours,
       minutes: w.minutes,
       appName: w.appName || 'Overall',
       notes: w.notes || '',
       addedBy: w.createdBy?.name || '',
     })),
+    dayAnalyticsAllTime: dayAnalyticsAll,
   };
 }
 

@@ -3,6 +3,7 @@ import {
   computeSummary,
   computeAppPerformance,
   computeWalletBalances,
+  computeDayAnalytics,
 } from '../services/dashboardService.js';
 
 export async function getSummary(req, res, next) {
@@ -59,6 +60,16 @@ export async function getCharts(req, res, next) {
         })),
       },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getDayAnalytics(req, res, next) {
+  try {
+    const filter = await buildTransactionFilter(req.query);
+    const data = await computeDayAnalytics(filter);
+    res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
   }
